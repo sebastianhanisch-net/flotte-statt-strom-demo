@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draufsicht der Flotte</title>
+<style>
+:root {
+  --bg: #ffffff; --fg: #1a1f26; --muted: #46505e; --card: #ffffff; --line: #b9c3d0;
+  --accent: #0b4fbf; --accent-fg: #ffffff; --focus: #b35900;
+}
+html.dunkel {
+  --bg: #0e1117; --fg: #e8edf3; --muted: #aeb8c6; --card: #171c24; --line: #3a4658;
+  --accent: #8ab8ff; --accent-fg: #0b1220; --focus: #ffb454;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; overflow-x: hidden; }
+.seite { width: 100%; padding: 2px 2px 6px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.steuerung { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 8px; }
+.knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
+button, select, input[type=range] { font: inherit; color: inherit; }
+button { min-height: 40px; min-width: 40px; padding: 2px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.haupt { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; min-width: 110px; }
+.wahl { display: flex; align-items: center; gap: 6px; font-size: 0.875rem; color: var(--muted); }
+.wahl select { min-height: 40px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); padding: 2px 6px; }
+.zeitblock { flex: 1 1 260px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.zeitblock label { font-size: 0.875rem; color: var(--muted); }
+.zeitblock input[type=range] { flex: 1 1 140px; min-width: 0; width: 100%; accent-color: var(--accent); height: 28px; }
+.zeitanzeige { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.felder { display: grid; grid-template-columns: minmax(0, 640px); gap: 14px; }
+@media (min-width: 900px) { .felder.zwei { grid-template-columns: minmax(0, 640px) minmax(0, 640px); } }
+.feld { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 10px; min-width: 0; background: var(--card); }
+.feld h2 { font-size: 1rem; margin: 0 0 2px; }
+.feld .unter { font-size: 0.8125rem; color: var(--muted); margin: 0 0 4px; }
+.zaehler { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 4px 8px; margin: 0; padding: 0; }
+.zaehler div { display: flex; flex-direction: column; border-left: 3px solid var(--line); padding: 0 6px; min-width: 0; }
+.zaehler b { font-size: 1.125rem; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.zaehler span { font-size: 0.8125rem; color: var(--muted); }
+.leinwand { display: block; width: 100%; height: auto; margin-top: 6px; border: 1px solid var(--line); border-radius: 6px; }
+details { margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; background: var(--card); }
+summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; font-weight: 600; font-size: 0.9375rem; }
+summary::before { content: "▸ "; margin-right: 4px; }
+details[open] summary::before { content: "▾ "; }
+.legende { list-style: none; margin: 4px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 12px; }
+.legende li { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; }
+.legende canvas { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 4px; }
+.klein { font-size: 0.8125rem; color: var(--muted); margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="seite">
+  <noscript><p>Die Draufsicht braucht JavaScript.</p></noscript>
+  <div class="steuerung" role="group" aria-label="Wiedergabe">
+    <div class="knoepfe">
+      <button type="button" id="b-anfang" aria-label="Neustart: zurück zum Anfang des Ausschnitts">Neustart</button>
+      <button type="button" id="b-zurueck" aria-label="Einen Tick zurück">&minus;1 Tick</button>
+      <button type="button" id="b-spiel" class="haupt">Abspielen</button>
+      <button type="button" id="b-vor" aria-label="Einen Tick vor">+1 Tick</button>
+    </div>
+    <label class="wahl">Tempo
+      <select id="tempo"><option value="2">2 Ticks/s</option><option value="5">5 Ticks/s</option><option value="10" selected>10 Ticks/s</option><option value="20">20 Ticks/s</option><option value="40">40 Ticks/s</option></select>
+    </label>
+    <div class="zeitblock">
+      <label for="regler">Tick</label>
+      <input type="range" id="regler" min="0" max="400" step="1" value="0">
+      <span class="zeitanzeige" id="zeit-text" aria-hidden="true">Anfang</span>
+    </div>
+  </div>
+  <div class="felder" id="felder"></div>
+  <details id="legendenkasten">
+    <summary>Legende und was man sieht</summary>
+    <ul class="legende" id="legende"></ul>
+    <p class="klein">Ein Tick ist eine Zehntel Bedienzeit; zehn Ticks je Sekunde heißt: eine Bedienzeit je Sekunde. Bei der Flotte fahren die Fahrzeuge im Kreis: Links liegt die Tour (jeder Punkt ein Fahrzeug unterwegs, am rechten Ende kommen sie am Knoten an), in der Mitte die Warteschlange (ältestes Fahrzeug rechts unten, die Farbe zeigt die bisherige Wartezeit), rechts stehen die Bediener (der Ring füllt sich mit dem Fortschritt der Bedienung). Danach fährt das Fahrzeug über den unteren Weg zurück auf die Tour; mit Abfahrtsfenster sammelt es sich vorher am Tor. Beim offenen Modell kommt links eine Quelle ohne Ende dazu: Wer wartet, nimmt der Quelle nichts weg. Unten steht die Länge der Schlange über den ganzen Ausschnitt, die senkrechte Linie ist der jetzige Tick.</p>
+    <p class="klein">Beide Felder zeigen dieselben Bediener, dieselbe Verteilung der Bedienzeiten und denselben Zufalls-Seed; verschieden sind die Quelle bzw. die Tourdauer und der Start (wie in der Überschrift). Die Ausschnitte beginnen im eingeschwungenen Zustand (Messfenster), nur die Morgenwelle beginnt mit dem Start aller Fahrzeuge. Ein Pulk besteht aus Fahrzeugen, die im selben Tick ankommen.</p>
+    <p class="klein">Die Draufsicht rechnet nichts. Sie spielt das Protokoll des Laufs ab, gerundet auf Zehntel Bedienzeiten; die Zähler zählen nur Ereignisse im gezeigten Ausschnitt. Alle Werte sind ein Modell, nichts ist an einer Anlage gemessen.</p>
+    <p class="klein">Tastatur: Leertaste startet und stoppt, Pfeil links und rechts gehen einen Tick (mit Umschalttaste zehn Ticks), Pos1 und Ende springen an den Anfang und ans Ende, Plus und Minus ändern das Tempo.</p>
+  </details>
+  <p class="sr-only" id="sr-text" aria-live="off">Draufsicht wird aufgebaut.</p>
+</div>
+
+<script id="daten" type="application/json">__DATEN__</script>
+
+<script id="kern">
+"use strict";
+/* Kern: wertet eine Szene zu einem Tick aus (nichts wird gerechnet, nur nachgeschlagen) und zeichnet den Zustand. Ohne DOM benutzbar.
+   Gezeigt wird der Stand am Ende des Ticks t; t = von − 1 ist der Anfangsstand mit allen Zählern 0. */
+var Kern = (function () {
+  var FLASH_TICKS = 3;
+  var WARTE_VOLL = 50;           // Wartezeit in Ticks, ab der ein Fahrzeug die dunkelste Farbe hat (5 Bedienzeiten)
+  var DURCHSATZ_AB = 50;         // der Durchsatz seit Beginn wird erst nach so vielen Ticks angezeigt
+
+  function klemme(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function de(x, stellen) { return x.toFixed(stellen).replace(".", ","); }
+  function hex(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
+  function mische(h1, h2, f) {
+    var a = hex(h1), b = hex(h2), r = [], i;
+    for (i = 0; i < 3; i++) { r.push(Math.round(a[i] + (b[i] - a[i]) * f)); }
+    return "rgb(" + r[0] + "," + r[1] + "," + r[2] + ")";
+  }
+  function wartefarbe(pal, seit) { return mische(pal.kurz, pal.lang, klemme(seit / WARTE_VOLL, 0, 1)); }
+
+  function vorbereiten(sz) {
+    var fz = sz.fahrzeuge.slice().sort(function (a, b) { return a.nr - b.nr; });
+    return { kopf: sz.kopf, von: sz.von, bis: sz.bis, fahrzeuge: fz, schlange: sz.schlange, belegt: sz.belegt, tor: sz.tor, unterwegs: sz.unterwegs, summe: sz.summe, ende: sz.ende };
+  }
+
+  /* Zustand eines Besuchs am Ende des Ticks t: "tor", "tour", "schlange", "dienst" oder null (noch nicht da, schon fertig). */
+  function zustand(f, t) {
+    if (f.bereit !== null && f.bereit > t && f.k !== 0) { return null; }
+    if (f.en !== null && f.en <= t) { return null; }
+    if (f.st !== null && f.st <= t) { return "dienst"; }
+    if (f.an !== null && f.an <= t) { return "schlange"; }
+    if (f.ab !== null && f.ab <= t) { return "tour"; }
+    if (f.bereit !== null) { return "tor"; }       // k = 0: noch nicht gestartet, wartet am Tor (Depot)
+    return null;
+  }
+
+  function auswerten(sz, t) {
+    var z = { t: t, zaehler: { angekommen: 0, gestartet: 0, abgefertigt: 0, abgefahren: 0, warteTicks: 0, torTicks: 0 },
+              jetzt: { schlange: 0, belegt: 0, tor: 0, unterwegs: 0, wartende: [], bedient: [], tour: [], torListe: [], neu: 0, laengste: 0 } };
+    sz.fahrzeuge.forEach(function (f) {
+      if (f.an !== null && f.an >= sz.von && f.an <= t) { z.zaehler.angekommen++; }
+      if (f.st !== null && f.st >= sz.von && f.st <= t) { z.zaehler.gestartet++; z.zaehler.warteTicks += f.st - f.an; }
+      if (f.en !== null && f.en >= sz.von && f.en <= t) { z.zaehler.abgefertigt++; }
+      if (f.bereit !== null && f.ab !== null && f.ab >= sz.von && f.ab <= t) { z.zaehler.abgefahren++; z.zaehler.torTicks += f.ab - f.bereit; }
+      var zu = zustand(f, t);
+      if (zu === "schlange") {
+        z.jetzt.schlange++;
+        z.jetzt.wartende.push({ nr: f.nr, fz: f.fz, seit: t - f.an });
+        z.jetzt.laengste = Math.max(z.jetzt.laengste, t - f.an);
+      } else if (zu === "dienst") {
+        z.jetzt.belegt++;
+        var dauer = f.en === null ? null : f.en - f.st;
+        z.jetzt.bedient.push({ nr: f.nr, fz: f.fz, bed: f.bed, anteil: dauer === null || dauer <= 0 ? 0.5 : (t + 1 - f.st) / dauer });
+      } else if (zu === "tour") {
+        z.jetzt.unterwegs++;
+        z.jetzt.tour.push({ nr: f.nr, fz: f.fz, anteil: klemme((t + 1 - f.ab) / Math.max(1, f.an - f.ab), 0, 1) });
+      } else if (zu === "tor") {
+        z.jetzt.tor++;
+        z.jetzt.torListe.push({ nr: f.nr, fz: f.fz, seit: Math.max(0, t - f.bereit) });
+      }
+      if (f.an !== null && f.an <= t && t - f.an < FLASH_TICKS) { z.jetzt.neu++; }
+    });
+    return z;
+  }
+
+  function durchsatz(sz, z) {
+    var vergangen = z.t - sz.von + 1;
+    return vergangen >= DURCHSATZ_AB ? z.zaehler.abgefertigt / (vergangen / sz.kopf.ticks_je_zeit) : null;
+  }
+
+  function beschreibung(sz, z) {
+    var z2 = z.zaehler, j = z.jetzt, ws = z2.gestartet > 0 ? "mittlere Wartezeit der Gestarteten " + de(z2.warteTicks / z2.gestartet / sz.kopf.ticks_je_zeit, 2) + " Bedienzeiten" : "noch keiner gestartet";
+    var fl = sz.kopf.art === "flotte", tor = fl && sz.kopf.tor;
+    return "Zeit " + de((z.t - sz.von + 1) / sz.kopf.ticks_je_zeit, 1) + " Bedienzeiten: "
+      + (fl ? j.unterwegs + " Fahrzeuge unterwegs, " + (tor ? j.tor + " am Tor, " : "") : "")
+      + j.schlange + " Fahrzeuge in der Schlange, " + j.belegt + " von " + sz.kopf.c + " Bedienern belegt, "
+      + j.neu + " gerade angekommen; seit Beginn " + z2.angekommen + " angekommen, " + z2.gestartet + " gestartet, " + z2.abgefertigt + " abgefertigt; " + ws + ".";
+  }
+
+  function untertitel(sz) {
+    var k = sz.kopf, te = k.ticks_je_zeit;
+    if (k.art === "offen") { return "Poisson-Ankünfte mit Rate " + de(k.rate_milli / 1000, 2) + " je Bedienzeit (gleicher Durchsatz wie die Flotte), " + k.c + " Bediener, Zufalls-Seed " + k.seed + "."; }
+    return k.v + " Fahrzeuge, " + k.c + " Bediener, mittlere Tour " + de(k.tour_ticks / te, 1) + " Bedienzeiten"
+      + (k.fenster_ticks > 0 ? ", Tor öffnet alle " + de(k.fenster_ticks / te, 1) + " Bedienzeiten" : "")
+      + (k.szene === "welle" ? (k.start === "zugleich" ? ", alle starten bei Tick 0" : ", Start verteilt über eine Tourdauer") : "") + ", Zufalls-Seed " + k.seed + ".";
+  }
+
+  function kacheln(sz) {
+    var fl = sz.kopf.art === "flotte", tor = fl && sz.kopf.tor;
+    var l = [["angekommen", "angekommen"], ["gestartet", "gestartet"], ["abgefertigt", "abgefertigt"], ["durchsatz", "Durchsatz je Bedienzeit"], ["schlange", "Schlange jetzt"]];
+    if (fl) { l.push(["unterwegs", "unterwegs"]); }
+    if (tor) { l.push(["tor", "am Tor"]); }
+    if (fl && sz.kopf.fenster_ticks > 0) { l.push(["tormittel", "mittlere Wartezeit am Tor"]); }
+    l.push(["belegt", "Bediener belegt"]); l.push(["mittel", "mittlere Wartezeit (Gestartete)"]); l.push(["laengste", "längste Wartezeit jetzt"]);
+    return l;
+  }
+
+  function palette(dunkel) {
+    return dunkel ? {
+      bg: "#171c24", boxFill: "#1d242e", boxLine: "#4a5870", text: "#e8edf3", muted: "#aeb8c6", kurz: "#8fd3ff", lang: "#ff5a4d", flash: "#ffd24a",
+      bediener: "#8ab8ff", frei: "#5c6b82", linie: "#8ab8ff", fuell: "rgba(138,184,255,0.25)", cursor: "#ffb454", pfeil: "#7a889e",
+      tour: "#6fd0c4", bahn: "#2a3442", torfarbe: "#d2b0ff"
+    } : {
+      bg: "#ffffff", boxFill: "#f3f6fa", boxLine: "#8a97a8", text: "#1a1f26", muted: "#46505e", kurz: "#7cc4ee", lang: "#b3261e", flash: "#e69f00",
+      bediener: "#0b4fbf", frei: "#9aa7b8", linie: "#0b4fbf", fuell: "rgba(11,79,191,0.18)", cursor: "#b35900", pfeil: "#6a7686",
+      tour: "#1f7a6e", bahn: "#e3e9f0", torfarbe: "#6a3d9a"
+    };
+  }
+
+  function hoehe(w) { return Math.round(klemme(w * 0.66, 320, 420)); }
+
+  function geometrie(W, H, c, art, tor) {
+    var unten = 70, oben = H - unten, rand = 6, i, server = [];
+    var xq = Math.round(W * (art === "flotte" ? 0.38 : 0.19)), xs = Math.round(W * 0.66);
+    var sh = (oben - 2 * rand - (c - 1) * 6) / c;
+    for (i = 0; i < c; i++) { server.push({ x: xs + rand, y: rand + i * (sh + 6), w: W - xs - 2 * rand, h: sh }); }
+    var g = { oben: oben, server: server, spark: { x: 10, y: oben + 18, w: W - 20, h: unten - 36 }, xq: xq, xs: xs };
+    if (art === "flotte") {
+      var cy = oben / 2, ry = 0.44 * oben, yl = 0.86 * oben, cx = rand + (xq - rand) / 2, rx = (xq - rand) / 2 - 8;
+      var phi0 = Math.asin(klemme((yl - cy) / ry, -1, 1));
+      g.bahn = { cx: cx, cy: cy, rx: rx, ry: ry, phi0: phi0 };
+      g.lane = yl;
+      g.schlange = { x: xq + rand, y: rand, w: xs - xq - 2 * rand, h: 0.66 * oben - rand };
+      g.tor = tor ? { x: xq + rand, y: 0.70 * oben, w: xs - xq - 2 * rand, h: 0.30 * oben - rand } : null;
+    } else {
+      g.quelle = { x: rand, y: rand, w: xq - 2 * rand, h: oben - 2 * rand };
+      g.schlange = { x: xq + rand, y: rand, w: xs - xq - 2 * rand, h: oben - 2 * rand };
+    }
+    return g;
+  }
+
+  function bahnpunkt(g, p) {
+    var b = g.bahn, phi = b.phi0 + p * (2 * Math.PI - 2 * b.phi0);
+    return { x: b.cx + b.rx * Math.cos(phi), y: b.cy + b.ry * Math.sin(phi) };
+  }
+
+  function kasten(ctx, r, pal, titel) {
+    ctx.fillStyle = pal.boxFill; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = pal.boxLine; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    if (titel) { ctx.fillStyle = pal.muted; ctx.font = "12px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.fillText(titel, r.x + 6, r.y + 15); }
+  }
+  function punkt(ctx, x, y, r, farbe, ring) {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fillStyle = farbe; ctx.fill();
+    if (ring) { ctx.beginPath(); ctx.arc(x, y, r + 2.5, 0, 2 * Math.PI); ctx.strokeStyle = ring; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+  function pfeil(ctx, x1, y, x2, pal) {
+    var d = x2 >= x1 ? 1 : -1;
+    ctx.strokeStyle = pal.pfeil; ctx.fillStyle = pal.pfeil; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2 - 4 * d, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y); ctx.lineTo(x2 - 7 * d, y - 4); ctx.lineTo(x2 - 7 * d, y + 4); ctx.closePath(); ctx.fill();
+  }
+
+  /* Punkte in einem Kasten, das erste unten rechts, dann nach links und nach oben; `kopf` Höhe für die Beschriftung. */
+  function raster(ctx, box, liste, r, kopf, farbe) {
+    var abst = 2 * r + 4, cols = Math.max(1, Math.floor((box.w - 16) / abst)), rows = Math.max(1, Math.floor((box.h - kopf - 8) / abst)), kap = cols * rows;
+    liste.slice(0, kap).forEach(function (w, idx) {
+      var sp = cols - 1 - (idx % cols), zl = Math.floor(idx / cols);
+      var x = box.x + 8 + r + sp * abst, y = box.y + box.h - 8 - r - zl * abst;
+      punkt(ctx, x, y, r, farbe(w), null);
+    });
+    return kap;
+  }
+
+  function zeichneSchlange(ctx, g, sz, j, pal) {
+    kasten(ctx, g.schlange, pal, "Warteschlange: " + j.schlange);
+    var r = 6, abst = 2 * r + 4, cols = Math.max(1, Math.floor((g.schlange.w - 16) / abst)), rows = Math.max(1, Math.floor((g.schlange.h - 40) / abst)), kap = cols * rows;
+    j.wartende.slice(0, kap).forEach(function (w, idx) {
+      var sp = cols - 1 - (idx % cols), zl = Math.floor(idx / cols);
+      var x = g.schlange.x + 8 + r + sp * abst, y = g.schlange.y + g.schlange.h - 8 - r - zl * abst;
+      punkt(ctx, x, y, r, wartefarbe(pal, w.seit), w.seit < FLASH_TICKS ? pal.flash : null);
+    });
+    if (j.schlange > kap) { ctx.fillStyle = pal.text; ctx.font = "12px system-ui, sans-serif"; ctx.fillText("+" + (j.schlange - kap) + " weitere", g.schlange.x + 6, g.schlange.y + 31); }
+    else if (j.laengste > 0) { ctx.fillStyle = pal.muted; ctx.font = "11px system-ui, sans-serif"; ctx.fillText("längste Wartezeit " + de(j.laengste / sz.kopf.ticks_je_zeit, 1), g.schlange.x + 6, g.schlange.y + 31); }
+  }
+
+  function zeichneBediener(ctx, g, sz, j, pal) {
+    var c = sz.kopf.c, bed = {}, i, fl = sz.kopf.art === "flotte";
+    j.bedient.forEach(function (b) { bed[b.bed] = b; });
+    for (i = 0; i < c; i++) {
+      var s = g.server[i], b = bed[i];
+      kasten(ctx, s, pal, null);
+      ctx.fillStyle = pal.muted; ctx.font = "12px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.fillText("Bediener " + (i + 1), s.x + 6, s.y + 15);
+      var cx = s.x + s.w - Math.min(22, s.h / 2), cy = s.y + s.h / 2 + 5, rr = Math.max(5, Math.min(12, s.h / 2 - 8));
+      ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 2 * Math.PI); ctx.strokeStyle = b ? pal.bediener : pal.frei; ctx.lineWidth = 2; ctx.stroke();
+      if (b) {
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, rr - 2, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * klemme(b.anteil, 0, 1)); ctx.closePath(); ctx.fillStyle = pal.bediener; ctx.fill();
+        ctx.fillStyle = pal.text; ctx.font = "11px system-ui, sans-serif"; ctx.fillText("Fz " + (fl ? b.fz + 1 : b.nr), s.x + 6, s.y + s.h - 8);
+      } else { ctx.fillStyle = pal.frei; ctx.font = "11px system-ui, sans-serif"; ctx.fillText("frei", s.x + 6, s.y + s.h - 8); }
+    }
+  }
+
+  function zeichneVerlauf(ctx, g, sz, z, pal) {
+    var sp = g.spark, n = sz.schlange.length, ymax = 1, k;
+    for (k = 0; k < n; k++) { ymax = Math.max(ymax, sz.schlange[k]); }
+    ctx.fillStyle = pal.muted; ctx.font = "12px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.fillText("Schlangenlänge im Ausschnitt (höchstens " + ymax + ")", sp.x, sp.y - 5);
+    ctx.strokeStyle = pal.boxLine; ctx.lineWidth = 1; ctx.strokeRect(sp.x + 0.5, sp.y + 0.5, sp.w - 1, sp.h - 1);
+    var idx = klemme(z.t - (sz.von - 1), 0, n - 1);
+    function px(q) { return sp.x + (n > 1 ? q / (n - 1) : 0) * sp.w; }
+    function py(v) { return sp.y + sp.h - (v / ymax) * (sp.h - 2) - 1; }
+    ctx.beginPath(); ctx.moveTo(px(0), sp.y + sp.h - 1);
+    for (k = 0; k <= idx; k++) { ctx.lineTo(px(k), py(sz.schlange[k])); }
+    ctx.lineTo(px(idx), sp.y + sp.h - 1); ctx.closePath(); ctx.fillStyle = pal.fuell; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(px(0), py(sz.schlange[0]));
+    for (k = 1; k < n; k++) { ctx.lineTo(px(k), py(sz.schlange[k])); }
+    ctx.strokeStyle = pal.linie; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px(idx), sp.y); ctx.lineTo(px(idx), sp.y + sp.h); ctx.strokeStyle = pal.cursor; ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  function zeichneOffen(ctx, W, H, sz, z, pal) {
+    var g = geometrie(W, H, sz.kopf.c, "offen", false), j = z.jetzt;
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.font = "12px system-ui, sans-serif"; ctx.textAlign = "left";
+    kasten(ctx, g.quelle, pal, "Quelle");
+    ctx.fillStyle = pal.text; ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText("Poisson", g.quelle.x + 6, g.quelle.y + 32);
+    ctx.fillStyle = pal.muted; ctx.fillText("ohne Ende", g.quelle.x + 6, g.quelle.y + 47);
+    ctx.fillStyle = j.neu > 0 ? pal.flash : pal.muted; ctx.font = "bold 18px system-ui, sans-serif";
+    ctx.fillText(j.neu > 0 ? "+" + j.neu : "–", g.quelle.x + 6, g.quelle.y + g.quelle.h - 22);
+    ctx.fillStyle = pal.muted; ctx.font = "11px system-ui, sans-serif"; ctx.fillText("gerade da", g.quelle.x + 6, g.quelle.y + g.quelle.h - 8);
+    zeichneSchlange(ctx, g, sz, j, pal);
+    pfeil(ctx, g.quelle.x + g.quelle.w, g.oben / 2, g.schlange.x, pal);
+    pfeil(ctx, g.schlange.x + g.schlange.w, g.oben / 2, g.server[0].x, pal);
+    zeichneBediener(ctx, g, sz, j, pal);
+    zeichneVerlauf(ctx, g, sz, z, pal);
+  }
+
+  function zeichneFlotte(ctx, W, H, sz, z, pal) {
+    var tor = !!sz.kopf.tor, g = geometrie(W, H, sz.kopf.c, "flotte", tor), j = z.jetzt, b = g.bahn;
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = "left";
+    // Tour: Bahn als offene Ellipse, rechts bleibt die Lücke für den Knoten
+    ctx.beginPath(); ctx.ellipse ? ctx.ellipse(b.cx, b.cy, b.rx, b.ry, 0, b.phi0, 2 * Math.PI - b.phi0) : ctx.arc(b.cx, b.cy, b.rx, b.phi0, 2 * Math.PI - b.phi0);
+    ctx.strokeStyle = pal.bahn; ctx.lineWidth = 14; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse ? ctx.ellipse(b.cx, b.cy, b.rx, b.ry, 0, b.phi0, 2 * Math.PI - b.phi0) : ctx.arc(b.cx, b.cy, b.rx, b.phi0, 2 * Math.PI - b.phi0);
+    ctx.strokeStyle = pal.boxLine; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = pal.text; ctx.font = "12px system-ui, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Tour: " + j.unterwegs + " unterwegs", b.cx, b.cy - 2);
+    ctx.fillStyle = pal.muted; ctx.font = "11px system-ui, sans-serif"; ctx.fillText("mittlere Dauer " + de(sz.kopf.tour_ticks / sz.kopf.ticks_je_zeit, 1), b.cx, b.cy + 13);
+    ctx.textAlign = "left";
+    var seite = bahnpunkt(g, 0.5);           // links auf der Bahn fahren die Fahrzeuge nach oben
+    ctx.fillStyle = pal.pfeil; ctx.beginPath(); ctx.moveTo(seite.x, seite.y - 18); ctx.lineTo(seite.x - 5, seite.y - 8); ctx.lineTo(seite.x + 5, seite.y - 8); ctx.closePath(); ctx.fill();
+    // Wege: Ankunft (oben rechts) in die Schlange, Rückweg (unten) vom Bediener zur Tour
+    var anf = bahnpunkt(g, 1), abf = bahnpunkt(g, 0);
+    pfeil(ctx, anf.x, anf.y, g.schlange.x, pal);
+    pfeil(ctx, g.schlange.x + g.schlange.w, g.schlange.y + g.schlange.h / 2, g.server[0].x, pal);
+    pfeil(ctx, g.server[g.server.length - 1].x, g.lane, abf.x, pal);
+    // Tor
+    if (tor) {
+      kasten(ctx, g.tor, pal, "Tor: " + j.tor + " wartend");
+      var kap = raster(ctx, g.tor, j.torListe.slice().sort(function (a, c2) { return c2.seit - a.seit; }), 5, 20, function () { return pal.torfarbe; });
+      if (j.tor > kap) { ctx.fillStyle = pal.text; ctx.font = "12px system-ui, sans-serif"; ctx.fillText("+" + (j.tor - kap) + " weitere", g.tor.x + g.tor.w - 80, g.tor.y + 15); }
+    }
+    // Fahrzeuge auf der Tour
+    j.tour.forEach(function (f) { var q = bahnpunkt(g, f.anteil); punkt(ctx, q.x, q.y, 4.5, pal.tour, null); });
+    zeichneSchlange(ctx, g, sz, j, pal);
+    zeichneBediener(ctx, g, sz, j, pal);
+    zeichneVerlauf(ctx, g, sz, z, pal);
+  }
+
+  function zeichneFeld(ctx, W, H, sz, z, pal) {
+    if (sz.kopf.art === "flotte") { zeichneFlotte(ctx, W, H, sz, z, pal); } else { zeichneOffen(ctx, W, H, sz, z, pal); }
+  }
+
+  function symbol(ctx, art, w, h, pal) {
+    var cx = w / 2, cy = h / 2;
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, w, h);
+    switch (art) {
+      case "kurz": punkt(ctx, cx, cy, 6, wartefarbe(pal, 0), null); break;
+      case "lang": punkt(ctx, cx, cy, 6, wartefarbe(pal, WARTE_VOLL), null); break;
+      case "neu": punkt(ctx, cx, cy, 6, wartefarbe(pal, 0), pal.flash); break;
+      case "unterwegs":
+        ctx.beginPath(); ctx.arc(cx, cy + 6, 14, Math.PI * 1.1, Math.PI * 1.9); ctx.strokeStyle = pal.bahn; ctx.lineWidth = 8; ctx.stroke();
+        punkt(ctx, cx - 6, cy - 4, 4.5, pal.tour, null); punkt(ctx, cx + 6, cy - 4, 4.5, pal.tour, null);
+        break;
+      case "tor": punkt(ctx, cx - 7, cy, 5, pal.torfarbe, null); punkt(ctx, cx + 7, cy, 5, pal.torfarbe, null); break;
+      case "belegt":
+        ctx.beginPath(); ctx.arc(cx, cy, 10, 0, 2 * Math.PI); ctx.strokeStyle = pal.bediener; ctx.lineWidth = 2; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, 8, -Math.PI / 2, Math.PI * 0.6); ctx.closePath(); ctx.fillStyle = pal.bediener; ctx.fill();
+        break;
+      case "frei": ctx.beginPath(); ctx.arc(cx, cy, 10, 0, 2 * Math.PI); ctx.strokeStyle = pal.frei; ctx.lineWidth = 2; ctx.stroke(); break;
+      case "quelle": ctx.fillStyle = pal.flash; ctx.font = "bold 16px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.fillText("+2", cx, cy + 5); break;
+      case "verlauf":
+        ctx.beginPath(); ctx.moveTo(3, h - 4); ctx.lineTo(12, 10); ctx.lineTo(20, 18); ctx.lineTo(28, 8); ctx.lineTo(41, h - 4); ctx.strokeStyle = pal.linie; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(24, 2); ctx.lineTo(24, h - 2); ctx.strokeStyle = pal.cursor; ctx.lineWidth = 2; ctx.stroke();
+        break;
+      default: break;
+    }
+  }
+
+  return { FLASH_TICKS: FLASH_TICKS, WARTE_VOLL: WARTE_VOLL, DURCHSATZ_AB: DURCHSATZ_AB, vorbereiten: vorbereiten, zustand: zustand, auswerten: auswerten, durchsatz: durchsatz, beschreibung: beschreibung,
+           untertitel: untertitel, kacheln: kacheln, palette: palette, geometrie: geometrie, bahnpunkt: bahnpunkt, hoehe: hoehe, zeichneFeld: zeichneFeld, symbol: symbol, wartefarbe: wartefarbe, de: de };
+})();
+if (typeof module !== "undefined" && module.exports) { module.exports = Kern; }
+</script>
+
+<script id="ui">
+"use strict";
+(function () {
+  if (typeof document === "undefined") { return; }
+  var DATEN = JSON.parse(document.getElementById("daten").textContent);
+  var DUNKEL = !!DATEN.dunkel;
+  if (DUNKEL) { document.documentElement.classList.add("dunkel"); }
+  var DAUER = Math.min.apply(null, DATEN.felder.map(function (f) { return f.szene.bis - f.szene.von; }));
+  var LEGENDE = [
+    ["unterwegs", "Fahrzeug unterwegs auf der Tour (Punkt auf dem Kreis, am rechten Ende kommt es am Knoten an)", function (k) { return k.art === "flotte"; }],
+    ["tor", "Fahrzeug am Tor: wartet auf die nächste Abfahrt (Abfahrtsfenster) oder auf seinen verteilten Start", function (k) { return k.art === "flotte" && k.tor; }],
+    ["kurz", "Fahrzeug in der Schlange, gerade angekommen (hell)", null], ["lang", "Fahrzeug mit langer Wartezeit (dunkelrot, ab fünf Bedienzeiten)", null],
+    ["neu", "Fahrzeug, das in den letzten drei Ticks angekommen ist (gelber Ring)", null], ["belegt", "Bediener arbeitet (der Kreis füllt sich mit dem Fortschritt)", null],
+    ["frei", "Bediener frei (leerer Kreis)", null], ["quelle", "Quelle des offenen Modells: Zahl der Fahrzeuge, die gerade angekommen sind", function (k) { return k.art === "offen"; }],
+    ["verlauf", "Länge der Schlange im Ausschnitt; senkrechte Linie = jetzt", null]
+  ];
+  var reduziert = typeof window.matchMedia === "function" && !!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var S = { s: 0, spielt: false, tempo: reduziert ? 2 : 10, felder: [], letzteMs: null, schmutzig: true, srLetzt: 0 };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, text) {
+    var e = document.createElement(tag);
+    if (attrs) { Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); }); }
+    if (text !== undefined && text !== null) { e.textContent = text; }
+    return e;
+  }
+  function setzeText(knoten, text) { if (knoten._t !== text) { knoten._t = text; knoten.textContent = text; } }
+  function tickJetzt() { return Math.floor(S.s); }
+  function zeitText() {
+    var s = tickJetzt();
+    return s <= 0 ? "Anfang" : "Tick " + s + " von " + DAUER + " (" + Kern.de(s / 10, 1) + " Bedienzeiten)";
+  }
+
+  function baueFeld(daten) {
+    var sz = Kern.vorbereiten(daten.szene);
+    var wurzel = el("section", { "class": "feld" });
+    wurzel.appendChild(el("h2", null, daten.titel));
+    wurzel.appendChild(el("p", { "class": "unter" }, Kern.untertitel(sz)));
+    var liste = el("div", { "class": "zaehler" }), zahlen = {};
+    Kern.kacheln(sz).forEach(function (kachel) {
+      var d = el("div"), b = el("b", null, "0"), n = el("span", null, kachel[1]);
+      d.appendChild(b); d.appendChild(n); liste.appendChild(d);
+      zahlen[kachel[0]] = b;
+    });
+    wurzel.appendChild(liste);
+    var leinwand = el("canvas", { "class": "leinwand", role: "img", tabindex: "0", "aria-label": "Draufsicht: " + daten.titel });
+    leinwand.textContent = "Draufsicht der Flotte am Knoten; der Stand steht im Absatz für Screenreader.";
+    wurzel.appendChild(leinwand);
+    return { sz: sz, titel: daten.titel, wurzel: wurzel, zahlen: zahlen, leinwand: leinwand, ctx: leinwand.getContext("2d"), breite: 0, z: null };
+  }
+  function groesse(f) {
+    var w = Math.floor(f.leinwand.clientWidth || 0);
+    if (!w) { return false; }
+    var h = Kern.hoehe(w), dpr = window.devicePixelRatio || 1;
+    if (w !== f.breite || dpr !== f.dpr) {
+      f.breite = w; f.dpr = dpr; f.hoehe = h;
+      f.leinwand.width = Math.round(w * dpr);
+      f.leinwand.height = Math.round(h * dpr);
+      f.leinwand.style.height = h + "px";
+    }
+    return true;
+  }
+  function zeichneAlles() {
+    var pal = Kern.palette(DUNKEL);
+    S.felder.forEach(function (f) {
+      if (!groesse(f)) { return; }
+      f.ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
+      var z = Kern.auswerten(f.sz, f.sz.von - 1 + tickJetzt());
+      Kern.zeichneFeld(f.ctx, f.breite, f.hoehe, f.sz, z, pal);
+      f.z = z;
+      var zz = z.zaehler, jj = z.jetzt, tz = f.sz.kopf.ticks_je_zeit, za = f.zahlen, ds = Kern.durchsatz(f.sz, z);
+      setzeText(za.angekommen, String(zz.angekommen)); setzeText(za.gestartet, String(zz.gestartet)); setzeText(za.abgefertigt, String(zz.abgefertigt));
+      setzeText(za.durchsatz, ds === null ? "–" : Kern.de(ds, 2));
+      setzeText(za.schlange, String(jj.schlange)); setzeText(za.belegt, jj.belegt + " von " + f.sz.kopf.c);
+      if (za.unterwegs) { setzeText(za.unterwegs, String(jj.unterwegs)); }
+      if (za.tor) { setzeText(za.tor, String(jj.tor)); }
+      if (za.tormittel) { setzeText(za.tormittel, zz.abgefahren > 0 ? Kern.de(zz.torTicks / zz.abgefahren / tz, 2) : "–"); }
+      setzeText(za.mittel, zz.gestartet > 0 ? Kern.de(zz.warteTicks / zz.gestartet / tz, 2) : "–");
+      setzeText(za.laengste, jj.schlange > 0 ? Kern.de(jj.laengste / tz, 1) : "–");
+    });
+  }
+  function srAktualisieren(erzwingen) {
+    var jetzt = Date.now();
+    if (!erzwingen && jetzt - S.srLetzt < 2000) { return; }
+    S.srLetzt = jetzt;
+    var teile = [zeitText() + " im Ausschnitt."];
+    S.felder.forEach(function (f) { if (f.z) { teile.push(f.titel + ": " + Kern.beschreibung(f.sz, f.z)); } });
+    setzeText($("sr-text"), teile.join(" "));
+  }
+  function zeigeSteuerung() {
+    var r = $("regler");
+    r.value = String(tickJetzt());
+    r.setAttribute("aria-valuetext", zeitText());
+    setzeText($("zeit-text"), zeitText());
+    setzeText($("b-spiel"), S.spielt ? "Pause" : "Abspielen");
+  }
+  function setzeS(s) { S.s = Math.max(0, Math.min(DAUER, s)); S.schmutzig = true; }
+  function einTick(richtung, mal) { setzeS(tickJetzt() + richtung * mal); }
+  function spielen(ein) {
+    S.spielt = !!ein;
+    if (S.spielt && S.s >= DAUER) { S.s = 0; }
+    if (!S.spielt) { S.s = tickJetzt(); }
+    S.letzteMs = null;
+    S.schmutzig = true;
+  }
+  function tempoWahl(richtung) {
+    var sel = $("tempo"), n = sel.children.length, idx = -1, i;
+    for (i = 0; i < n; i++) { if (String(sel.children[i].value) === String(S.tempo)) { idx = i; } }
+    idx = Math.max(0, Math.min(n - 1, idx + richtung));
+    S.tempo = Number(sel.children[idx].value);
+    sel.value = String(S.tempo);
+  }
+  function schritt(ms) {
+    if (S.spielt) {
+      if (S.letzteMs !== null) {
+        S.s += Math.min(0.25, (ms - S.letzteMs) / 1000) * S.tempo;
+        if (S.s >= DAUER) { S.s = DAUER; S.spielt = false; }
+        S.schmutzig = true;
+      }
+      S.letzteMs = ms;
+    } else {
+      S.letzteMs = null;
+    }
+    if (S.schmutzig) {
+      S.schmutzig = false;
+      zeichneAlles();
+      zeigeSteuerung();
+      srAktualisieren(!S.spielt);
+    }
+    window.requestAnimationFrame(schritt);
+  }
+  function zeichneLegende() {
+    if (!$("legendenkasten").open) { return; }
+    var pal = Kern.palette(DUNKEL), cs = $("legende").querySelectorAll("canvas");
+    for (var i = 0; i < cs.length; i++) {
+      var c = cs[i], ctx = c.getContext("2d"), dpr = window.devicePixelRatio || 1;
+      c.width = Math.round(44 * dpr); c.height = Math.round(30 * dpr);
+      c.style.width = "44px"; c.style.height = "30px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      Kern.symbol(ctx, c.getAttribute("data-art"), 44, 30, pal);
+    }
+  }
+
+  // Streamlit misst die Höhe des Rahmens so, dass er nur wachsen kann. Wird der Inhalt flacher (breiteres Fenster, zugeklappte Legende), bliebe darunter Leerraum;
+  // darum meldet die Seite ihre Inhaltshöhe zusätzlich selbst.
+  function meldeHoeheAnStreamlit() {
+    var eltern = window.parent;
+    if (!eltern || eltern === window || typeof ResizeObserver === "undefined") { return; }
+    new ResizeObserver(function () {
+      window.setTimeout(function () {
+        var kasten = document.body.getBoundingClientRect();
+        if (kasten.height > 0) {
+          eltern.postMessage({ type: "streamlit:iframe:setSize", width: Math.ceil(kasten.width), height: Math.ceil(kasten.height) }, "*");
+        }
+      }, 0);
+    }).observe(document.body);
+  }
+
+  function start() {
+    var felder = $("felder");
+    if (DATEN.felder.length > 1) { felder.classList.add("zwei"); }
+    DATEN.felder.forEach(function (d) { var f = baueFeld(d); felder.appendChild(f.wurzel); S.felder.push(f); });
+    var ul = $("legende");
+    LEGENDE.forEach(function (eintrag) {
+      if (eintrag[2] && !DATEN.felder.some(function (d) { return eintrag[2](d.szene.kopf); })) { return; }
+      var li = el("li");
+      li.appendChild(el("canvas", { width: "44", height: "30", "aria-hidden": "true", "data-art": eintrag[0] }));
+      li.appendChild(el("span", null, eintrag[1]));
+      ul.appendChild(li);
+    });
+    $("tempo").value = String(S.tempo);
+    $("legendenkasten").addEventListener("toggle", zeichneLegende);
+    $("regler").max = String(DAUER);
+    $("tempo").addEventListener("change", function () { S.tempo = Number($("tempo").value); S.letzteMs = null; });
+    $("b-anfang").addEventListener("click", function () { setzeS(0); });
+    $("b-zurueck").addEventListener("click", function () { einTick(-1, 1); });
+    $("b-vor").addEventListener("click", function () { einTick(1, 1); });
+    $("b-spiel").addEventListener("click", function () { spielen(!S.spielt); });
+    $("regler").addEventListener("input", function () { setzeS(Number($("regler").value)); });
+    document.addEventListener("keydown", function (ev) {
+      var tg = ev.target, tag = tg && tg.tagName ? tg.tagName : "", taste = ev.key;
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) { return; }
+      if (taste === " " || ev.code === "Space") {
+        if (tag === "BUTTON" || tag === "SELECT" || tag === "SUMMARY") { return; }
+        ev.preventDefault(); spielen(!S.spielt);
+      } else if (taste === "ArrowLeft" || taste === "ArrowRight") {
+        if (tag === "INPUT" || tag === "SELECT") { return; }
+        ev.preventDefault(); einTick(taste === "ArrowLeft" ? -1 : 1, ev.shiftKey ? 10 : 1);
+      } else if (taste === "Home" || taste === "End") {
+        if (tag === "INPUT" || tag === "SELECT") { return; }
+        ev.preventDefault(); setzeS(taste === "Home" ? 0 : DAUER);
+      } else if (taste === "+" || taste === "-") {
+        if (tag === "SELECT") { return; }
+        ev.preventDefault(); tempoWahl(taste === "+" ? 1 : -1);
+      }
+    });
+    var neu = function () { S.schmutzig = true; };
+    if (typeof ResizeObserver !== "undefined") {
+      var ro = new ResizeObserver(neu);
+      S.felder.forEach(function (f) { ro.observe(f.leinwand); });
+    }
+    window.addEventListener("resize", neu);
+    meldeHoeheAnStreamlit();
+    zeigeSteuerung();
+    zeichneAlles();
+    window.requestAnimationFrame(schritt);
+  }
+  start();
+})();
+</script>
+</body>
+</html>
