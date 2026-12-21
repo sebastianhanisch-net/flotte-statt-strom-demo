@@ -233,7 +233,7 @@ def test_urteilszaehlung_in_der_readme():
 
 
 def test_readme_nennt_die_pflichtaussagen_und_nachbarn():
-    for text in ("Alle Anlagenwerte sind angenommen", "noch nicht deployt", "https://sebastianhanisch-flotte-statt-strom-demo.streamlit.app/",
+    for text in ("Alle Anlagenwerte sind angenommen", "https://sebastianhanisch-flotte-statt-strom-demo.streamlit.app/",
                  "bunching-demo", "kai-entkopplung-demo", "pull-push-demo", "jackson-network-demo", "Rechtszensierung", "H4e-b widerlegt"):
         assert text in README, text
     assert "TODO" not in README

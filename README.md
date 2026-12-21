@@ -1,6 +1,6 @@
 # Flotte statt Strom – wenn der Knoten seine eigene Quelle bremst – Streamlit-Demo
 
-**Adresse nach dem Deploy:** https://sebastianhanisch-flotte-statt-strom-demo.streamlit.app/ (noch nicht deployt, der Link zeigt bis dahin ins Leere).
+**[→ Demo live ausprobieren](https://sebastianhanisch-flotte-statt-strom-demo.streamlit.app/)**
 
 Stück der Reihe **netz** („Quelle aus Touren“) in der „Konzepte“-Reihe für die Website „Sebastian Hanisch – Operations Research und Machine Learning“: Ein Knoten mit c Bedienern hat nicht nur
 eine Ankunftsrate, sondern eine **Quelle**; hier ist die Quelle eine **Flotte** aus V Fahrzeugen, die Touren fahren und zurückkehren. Wartet ein Fahrzeug, fehlt es am Ende der nächsten Tour.
