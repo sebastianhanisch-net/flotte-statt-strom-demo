@@ -309,7 +309,7 @@ with st.expander("📐 Mathematische Formulierung"):
     st.markdown(
         r"""
 **Gegeben.** $V$ Fahrzeuge, $c$ Bediener (FIFO), Tourdauer $T$ mit Mittel $\bar T$ (Erlang-$k_t$), Bedienzeit $S$ mit Mittel $1$ (Erlang-$k_s$). **Gesucht.** Mittlere Wartezeit $W_q$ und Durchsatz $\Lambda$ der Flotte,
-verglichen mit dem offenen Modell $\mathrm{GI}/\mathrm{G}/c$ mit Poisson-Ankunftsrate $\Lambda$.
+verglichen mit dem offenen Modell $\mathrm{M}/\mathrm{G}/c$ (Poisson-Ankünfte der Rate $\Lambda$).
 
 | Symbol | Bedeutung |
 |---|---|
