@@ -30,12 +30,12 @@ PRESETS = {
     "Kleine Flotte (V = 6)": {"v": 6},
     "Große Flotte (V = 48)": {"v": 48},
     "Fast feste Tour, Morgenwelle": {"rho": 80, "kt": 64},
-    "Exponentiell (Engset exakt)": {"v": 12, "kt": 1, "ks": 1},
+    "Exponentiell (exakt lösbar)": {"v": 12, "kt": 1, "ks": 1},
 }
 PRESET_HELP = {
     "Standardfall (Voreinstellung)": "24 Fahrzeuge, 2 Bediener, Tour mit Erlang-4-Streuung, Bedienzeit Erlang-2; ohne Warten läge die Last bei 90 %. Alle Werte sind angenommen.",
     "Kleine Flotte (V = 6)": "Sechs Fahrzeuge für zwei Bediener: Wartet ein Fahrzeug, fehlt es sofort. Hier täuscht das offene Modell in der vorgerechneten Reihe (V = 6 bis 192) am stärksten; mit noch weniger Fahrzeugen wird es noch deutlicher.",
     "Große Flotte (V = 48)": "48 Fahrzeuge: Die Rückkopplung wird schwächer, das offene Modell liegt näher an der Flotte.",
     "Fast feste Tour, Morgenwelle": "Tourdauer fast fest (Erlang-64), Last 80 %: Wenn alle Fahrzeuge zugleich starten, zahlt die Flotte die Welle im ersten Zyklus (Reiter Morgenwelle).",
-    "Exponentiell (Engset exakt)": "12 Fahrzeuge mit exponentieller Tour und Bedienzeit: Für diesen Fall gibt es eine exakte Lösung, die App zeigt sie neben dem Lauf.",
+    "Exponentiell (exakt lösbar)": "12 Fahrzeuge mit exponentieller Tour und Bedienzeit: Für diesen Fall gibt es eine exakte Lösung, die App zeigt sie neben dem Lauf.",
 }

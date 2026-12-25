@@ -95,7 +95,7 @@ Wartet ein Fahrzeug, **fehlt es am Ende seiner nächsten Tour**: Die Quelle des 
 [kai-entkopplung-demo](https://github.com/sebastianhanisch-net/kai-entkopplung-demo) fragt nach Fahrzeugen je Brücke und Bauart für den Umschlag; hier geht es allgemein um „offenes Modell oder Flotte“
 an einem Knoten ohne Kran- und Brückenlogik. [pull-push-demo](https://github.com/sebastianhanisch-net/pull-push-demo) rechnet geschlossene Netze mit Mean Value Analysis (CONWIP) in einer
 Fertigungslinie; verwandte Methode, andere Frage. [jackson-network-demo](https://github.com/sebastian-hanisch/jackson-network-demo) rechnet offene Netze; hier ist das Netz geschlossen.
-Dass eine endliche Quelle anders wartet als eine unendliche, steht im Lehrbuch (Engset); **neu** ist hier die Frage als Quelle eines Knotens aus Touren, mit dem Größenbild über V.
+Dass eine endliche Quelle anders wartet als eine unendliche, steht im Lehrbuch (endliche Quelle, M/M/c//V); **neu** ist hier die Frage als Quelle eines Knotens aus Touren, mit dem Größenbild über V.
 
 Weiter unten: **🗺️ Draufsicht**, **🔬 Experimente**, die Reiter **🌅 Morgenwelle** und **🕐 Abfahrtsfenster**, **🚧 Wo die Annahmen enden** und der Expander **📐 Mathematische Formulierung**.
 """
@@ -151,7 +151,7 @@ m2.metric("Wartezeit der Flotte", f"{_komma(a.wait_flotte[0])} ± {_komma(a.wait
 m3.metric("Wartezeit offen (gleicher Durchsatz)", f"{_komma(a.wait_offen[0])} ± {_komma(a.wait_offen[1])}")
 m4.metric("Offen / Flotte", "–" if a.verhaeltnis[0] != a.verhaeltnis[0] else f"{_komma(a.verhaeltnis[0])} ± {_komma(a.verhaeltnis[1])}")
 if a.engset is not None:
-    st.info(f"**Exakte Lösung (Engset)** für exponentielle Tour und Bedienzeit: Wartezeit {_komma(a.engset[0], 3)}, Durchsatz {_komma(a.engset[1], 3)}. "
+    st.info(f"**Exakte Lösung (M/M/c//V)** für exponentielle Tour und Bedienzeit: Wartezeit {_komma(a.engset[0], 3)}, Durchsatz {_komma(a.engset[1], 3)}. "
             f"Die Simulation steht oben ({_komma(a.wait_flotte[0], 3)} und {_komma(a.durchsatz[0], 3)}).")
 rate = max(a.durchsatz[0], 1e-6)
 ver = _einzellauf(settings, rate)
@@ -197,7 +197,7 @@ st.dataframe(
 st.plotly_chart(build_durchsatz(rows), width="stretch", key="durchsatz_chart")
 st.caption(f"Der Knoten bremst: Der erreichte Durchsatz liegt bei jedem V unter dem nominalen ({_komma(rows[0]['nominal'], 2)}), und er nähert sich ihm mit wachsendem V.")
 
-st.subheader("🔬 Experiment: Gegenprobe gegen die exakte Lösung (Engset) und die Rechtszensierung")
+st.subheader("🔬 Experiment: Gegenprobe gegen die exakte Lösung (M/M/c//V) und die Rechtszensierung")
 st.markdown(
     "Für exponentielle Tour und Bedienzeit ist das geschlossene System (M/M/c//V) exakt lösbar (Geburts-Sterbe-Kette). Die Simulation muss sie treffen. "
     "Beim Bau fiel diese Gegenprobe zuerst durch, weil nach fester Zyklenzahl ausgewertet wurde: die zweite Tabelle zeigt denselben Fehler an denselben Läufen."
@@ -323,19 +323,19 @@ verglichen mit dem offenen Modell $\mathrm{M}/\mathrm{G}/c$ (Poisson-Ankünfte d
 **Rückkopplung.** Wartet ein Fahrzeug, verschiebt sich seine nächste Ankunft um diese Wartezeit nach hinten. Im Gleichgewicht gilt das Gesetz von Little für das ganze System: $V = \Lambda\,(\bar T + 1 + W_q)$,
 also $\Lambda = V / (\bar T + 1 + W_q)$. Die nominale Last $\rho_0 c = V/(\bar T + 1)$ erreicht die Flotte nur ohne Warten.
 
-**Exakter Fall (Engset).** Bei exponentieller Tour (Rate $g = 1/\bar T$) und Bedienzeit (Rate $\mu = 1$) ist die Zahl der Fahrzeuge im Knoten eine Geburts-Sterbe-Kette mit Zuständen $0, \dots, V$:
-$p_n \propto \prod_{j=0}^{n-1} \frac{(V-j)\,g}{\min(j+1, c)\,\mu}$. Dann $L = \sum n\,p_n$, $\Lambda = \sum (V-n)\,g\,p_n$ und $W_q = L/\Lambda - 1/\mu$.
+**Exakter Fall (endliche Quelle, M/M/c//V).** Bei exponentieller Tour (Rate $g = 1/\bar T$) und Bedienzeit (Rate $\mu = 1$) ist die Zahl der Fahrzeuge im Knoten eine Geburts-Sterbe-Kette mit Zuständen $0, \dots, V$:
+$p_n \propto \prod_{j=0}^{n-1} \frac{(V-j)\,g}{\min(j+1, c)\,\mu}$. Dann $L = \sum n\,p_n$, $\Lambda = \sum (V-n)\,g\,p_n$ und $W_q = L/\Lambda - 1/\mu$. (Ohne Warteraum, mit abgewiesenen Kunden, hieße das Modell Engset-Verlustsystem.)
 
-**Zweite Gegenprobe (Mean Value Analysis).** Dasselbe System als geschlossenes Netz mit einer Verzögerungsstation (Tour) und einer Bedienstation mit Rate $\min(j, c)\,\mu$ bei $j$ Fahrzeugen: Für $n = 1,\dots,V$ gilt
-$R(n) = \sum_{j=1}^{n} \frac{j}{\min(j,c)\,\mu}\,p(j-1 \mid n-1)$, $X(n) = n/(\bar T + R(n))$, $p(j \mid n) = \frac{X(n)}{\min(j,c)\,\mu}\,p(j-1 \mid n-1)$ für $j \ge 1$; $W_q = R(V) - 1/\mu$.
+**Zweite Gegenprobe (Mean Value Analysis, im Test gerechnet).** Dasselbe System als geschlossenes Netz mit einer Verzögerungsstation (Tour) und einer Bedienstation mit Rate $\min(j, c)\,\mu$ bei $j$ Fahrzeugen: Für $n = 1,\dots,V$ gilt
+$R(n) = \sum_{j=1}^{n} \frac{j}{\min(j,c)\,\mu}\,p(j-1 \mid n-1)$, $X(n) = n/(\bar T + R(n))$, $p(j \mid n) = \frac{X(n)}{\min(j,c)\,\mu}\,p(j-1 \mid n-1)$ für $j \ge 1$, $p(0 \mid n) = 1 - \sum_{j \ge 1} p(j \mid n)$, Start $p(0 \mid 0) = 1$; $W_q = R(V) - 1/\mu$.
 
 **Auswertung im Zeitfenster.** Nur Ankünfte zwischen dem Zeitpunkt, an dem das letzte Fahrzeug den Zyklus $m$ erreicht, und dem Zeitpunkt, an dem das erste Fahrzeug seinen letzten Zyklus erreicht, zählen. Außerhalb schrumpft die Flotte
 (Rechtszensierung), die Wartezeit wäre zu klein.
 
 **Abfahrtsfenster.** Nach der Bedienung (Ende $e$) startet das Fahrzeug zu $\lceil e/W \rceil\,W$. Für $W > 0$ gibt es keine geschlossene Lösung; die Demo vergleicht per Simulation mit einem Sofortstart gleichen Durchsatzes.
 
-**Literatur.** Das geschlossene Warteschlangenmodell mit endlicher Quelle (Engset) und die Mean Value Analysis stehen in Lehrbüchern der Warteschlangentheorie; die Formeln oben wurden hier gegen die
-Simulation und gegen eine unabhängige Mean-Value-Rechnung im Test geprüft, die Seitenzahlen einer bestimmten Auflage wurden **nicht** eingesehen.
+**Literatur.** J. Sztrik, [Basic Queueing Theory](https://irh.inf.unideb.hu/~jsztrik/education/16/SOR_Main_Angol.pdf) (Skript der Universität Debrecen), Abschnitt 3.4 (endliche Quelle mit Warteraum, M/M/r/n/n) und Abschnitt 3.1 (das Verlustsystem ohne Warteraum heißt Engset); Lazowska, Zahorjan, Graham und Sevcik, [Quantitative System Performance](https://homes.cs.washington.edu/~lazowska/qsp/) (1984), Kapitel 20.2 (Mean Value Analysis mit lastabhängiger Bedienstation). Die Formeln oben sind außerdem im Test gegen die
+Simulation und gegen exakte Brüche geprüft.
         """
     )
 

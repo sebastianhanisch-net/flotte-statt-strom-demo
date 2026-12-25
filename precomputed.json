@@ -938,7 +938,7 @@
   {
    "name": "O2",
    "bestaetigt": true,
-   "text": "Engset: größter Abstand 0.7 Standardfehler (V = 6, 12, 24)"
+   "text": "Exakte Lösung (M/M/c//V): größter Abstand 0.7 Standardfehler (V = 6, 12, 24)"
   },
   {
    "name": "H3a",
@@ -968,7 +968,7 @@
   {
    "name": "H3f",
    "bestaetigt": true,
-   "text": "V = 24 exponentiell: Zyklenmethode -5.2, Zeitfenster +0.0 Standardfehler gegen Engset"
+   "text": "V = 24 exponentiell: Zyklenmethode -5.2, Zeitfenster +0.0 Standardfehler gegen die exakte Lösung"
   },
   {
    "name": "H4e-a",

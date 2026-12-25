@@ -165,7 +165,7 @@ def urteile(d: dict) -> list[dict]:
 
     g = d["gegenprobe"]
     u("O2", all(x["abstand_wait"] <= 3 and x["abstand_durchsatz"] <= 3 for x in g),
-      "Engset: größter Abstand " + f"{max(max(x['abstand_wait'], x['abstand_durchsatz']) for x in g):.1f} Standardfehler (V = 6, 12, 24)")
+      "Exakte Lösung (M/M/c//V): größter Abstand " + f"{max(max(x['abstand_wait'], x['abstand_durchsatz']) for x in g):.1f} Standardfehler (V = 6, 12, 24)")
     t = d["tabelle"]
     q = [x["verhaeltnis"] for x in t]
     u("H3a", all(x[0] > 1 for x in q) and _nicht_fallend([-x[0] for x in q], [x[1] for x in q]),
@@ -179,7 +179,7 @@ def urteile(d: dict) -> list[dict]:
     u("H3e", b[16] <= 0.85 * b[2] and b[64] <= 0.85 * b[16], f"Dauerwert {b[2]:.2f} → {b[16]:.2f} → {b[64]:.2f}")
     zp = d["zensur"]
     u("H3f", zp["abstand_zyklen"] <= -3 and abs(zp["abstand_fenster"]) <= 3,
-      f"V = 24 exponentiell: Zyklenmethode {zp['abstand_zyklen']:+.1f}, Zeitfenster {zp['abstand_fenster']:+.1f} Standardfehler gegen Engset")
+      f"V = 24 exponentiell: Zyklenmethode {zp['abstand_zyklen']:+.1f}, Zeitfenster {zp['abstand_fenster']:+.1f} Standardfehler gegen die exakte Lösung")
 
     ra = d["fenster_a"]
     kts = sorted({x["kt"] for x in ra})

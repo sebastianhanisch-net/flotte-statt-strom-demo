@@ -41,7 +41,7 @@ def test_jedes_preset_ist_rechenbar_und_die_tour_ist_positiv():
 
 
 def test_exponentielles_preset_ist_der_engset_fall():
-    s = ev.Settings(**{**ev.Settings().__dict__, **C.PRESETS["Exponentiell (Engset exakt)"]})
+    s = ev.Settings(**{**ev.Settings().__dict__, **C.PRESETS["Exponentiell (exakt lösbar)"]})
     assert (s.kt, s.ks) == (1, 1)
 
 

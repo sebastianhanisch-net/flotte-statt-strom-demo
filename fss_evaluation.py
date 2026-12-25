@@ -144,7 +144,7 @@ def verdict_engset(rows: list[dict]) -> tuple[str, str]:
     """Verdikt der Gegenprobe gegen die exakte Lösung."""
     worst = max(max(r["abstand_wait"], r["abstand_durchsatz"]) for r in rows)
     if worst <= 3:
-        return "success", f"Die Simulation trifft die exakte Lösung (Engset): größter Abstand {k(worst, 1)} Standardfehler über V = {', '.join(str(r['V']) for r in rows)}, Wartezeit und Durchsatz."
+        return "success", f"Die Simulation trifft die exakte Lösung (M/M/c//V): größter Abstand {k(worst, 1)} Standardfehler über V = {', '.join(str(r['V']) for r in rows)}, Wartezeit und Durchsatz."
     return "error", f"Die Simulation weicht von der exakten Lösung ab: größter Abstand {k(worst, 1)} Standardfehler (Schwelle 3). Den Zahlen dieser Seite ist nicht zu trauen."
 
 

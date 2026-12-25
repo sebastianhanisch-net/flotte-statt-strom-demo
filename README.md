@@ -14,7 +14,7 @@ Poisson-Quelle, bei der einem Knoten nie die Quelle ausgeht. Die Draufsicht rech
 **Abgrenzung zu den Nachbardemos.** [bunching-demo](https://github.com/sebastian-hanisch/bunching-demo): dort ist ein *Bus* der Bediener auf einer Ringlinie; hier ein Knoten mit c Bedienern, der seine Flotte bremst.
 [kai-entkopplung-demo](https://github.com/sebastianhanisch-net/kai-entkopplung-demo): Fahrzeuge je Brücke und Bauart für den Umschlag; hier die allgemeine Frage „offenes Modell oder Flotte“ am generischen Knoten,
 ohne Kran- und Brückenlogik. [pull-push-demo](https://github.com/sebastianhanisch-net/pull-push-demo): CONWIP als geschlossenes Netz mit Mean Value Analysis in einer Fertigungslinie; verwandte Methode, andere Frage.
-[jackson-network-demo](https://github.com/sebastian-hanisch/jackson-network-demo): offenes Netz; hier ist das Netz geschlossen. Dass eine endliche Quelle anders wartet als eine unendliche (Engset), steht im Lehrbuch;
+[jackson-network-demo](https://github.com/sebastian-hanisch/jackson-network-demo): offenes Netz; hier ist das Netz geschlossen. Dass eine endliche Quelle anders wartet als eine unendliche (Modell M/M/c//V), steht im Lehrbuch;
 **neu im Bestand** ist die Frage als Quelle eines Knotens aus Touren, mit dem Größenbild über V.
 
 ## Warum dieses Problem
@@ -42,7 +42,7 @@ Formeln, Symbole und zwei Gegenproben stehen im 📐-Expander der App. Zahlen de
 Alle Zahlen dieser Tabellen stammen aus `precomputed.json` (Seeds 14200 bis 14239, c = 2); `tests/test_claims.py` rechnet die Tabelle der Flottengrößen, die Gegenprobe, die Zyklenauswertung, den Synchronstart, die Bedienstreuung und vier der 20 Zellen des Abfahrtsfensters
 neu und prüft, dass jede Zeile hier wörtlich dieselben Zahlen enthält. Die übrigen 16 Zellen des Abfahrtsfensters stehen nur in `precomputed.json` (Tests prüfen sie auf Übereinstimmung mit den Urteilen, nicht durch Neuberechnung).
 
-### 1. Gegenprobe gegen die exakte Lösung (Engset)
+### 1. Gegenprobe gegen die exakte Lösung (M/M/c//V)
 
 Exponentielle Tour und Bedienzeit, c = 2, nominale Last 90 %, im Zeitfenster ausgewertet (40 Seeds). Abstand in Standardfehlern.
 
@@ -167,12 +167,18 @@ in der Planung, unter anderem den Synchronstart (Zyklus 2 / Dauerwert bei Erlang
 * Für das Abfahrtsfenster gibt es keine geschlossene Lösung; der Vergleich ist eine Simulation mit abgestimmter Tourdauer (Durchsatz auf 1 % gleich, geprüft in `tests/test_eigenschaften_flotte.py` an einer Zelle).
 * **Draufsicht: Einzelläufe.** Die Zähler der Draufsicht (Durchsatz, mittlere Wartezeit) gelten nur für den gezeigten Ausschnitt eines Laufs, aus gerundeten Zehntel-Bedienzeiten; sie weichen von den Mittelwerten der App ab. Der Unterschied zwischen Abfahrtsfenster und Sofortstart bei gleichem Durchsatz ist in einem Einzellauf nicht zu sehen (die Mittelwerte zeigen ihn erst ab einem Fenster zwischen 2 σ und 4 σ der Tourdauer). Im Browser-Fenster der App angesehen sind Standardfall (hell und dunkel), Morgenwelle und Abfahrtsfenster; **nicht geprüft** sind Linux, andere Browser und die Lesbarkeit der Palette für Farbblinde (Zahlen, Beschriftungen und Fahrzeugnummern stehen zusätzlich da).
 * **Nicht mit echtem Mausklick getestet** sind die Plotly-Diagramme im Browser über AppTest hinaus (siehe Abschnitt Verifikation).
-* Die Literaturangaben (Engset, Mean Value Analysis) wurden nicht an einer bestimmten Auflage eingesehen; belegt sind die Formeln durch zwei unabhängige Rechenwege im Test (Mean Value Analysis, exakte Brüche), nicht durch Seitenzahlen.
+
+## Literatur
+
+* J. Sztrik, [Basic Queueing Theory](https://irh.inf.unideb.hu/~jsztrik/education/16/SOR_Main_Angol.pdf) (Skript der Universität Debrecen), Abschnitt 3.4 (endliche Quelle mit Warteraum, M/M/r/n/n) und Abschnitt 3.1 (das Verlustsystem ohne Warteraum heißt Engset).
+* Lazowska, Zahorjan, Graham und Sevcik, [Quantitative System Performance](https://homes.cs.washington.edu/~lazowska/qsp/) (1984), Kapitel 20.2 (Mean Value Analysis mit lastabhängiger Bedienstation).
+
+Die Formeln sind außerdem im Test durch zwei unabhängige Rechenwege belegt (lastabhängige Mean Value Analysis, exakte Brüche).
 
 ## Verifikation
 
-* **Kern:** Handrechnung auf zwei Mini-Instanzen (Flotte V = 2, c = 1, Bedienzeit 1, Tour 1: Wartezeiten 0 und 1 im ersten Zyklus, danach nie; Fenster W = 4: 0 und 1 in jedem Zyklus, Durchsatz 0,5), Engset von Hand (V = 2: Wartezeit 0,5, Durchsatz 0,8) (`tests/test_algorithm.py`).
-* **Orakel** (`tests/test_oracle_flotte.py`): Engset gegen Simulation (V = 6, 12, 24, Wartezeit und Durchsatz innerhalb 3 Standardfehlern), Mean Value Analysis und exakte Brüche als zweite Rechenwege, Erlang C für das offene Modell, **Zweitsimulation bitgleich** auf 80 Zufallsinstanzen, der Rechtszensierungs-Fehler als Test.
+* **Kern:** Handrechnung auf zwei Mini-Instanzen (Flotte V = 2, c = 1, Bedienzeit 1, Tour 1: Wartezeiten 0 und 1 im ersten Zyklus, danach nie; Fenster W = 4: 0 und 1 in jedem Zyklus, Durchsatz 0,5), exakte Lösung von Hand (V = 2: Wartezeit 0,5, Durchsatz 0,8) (`tests/test_algorithm.py`).
+* **Orakel** (`tests/test_oracle_flotte.py`): exakte Lösung (M/M/c//V) gegen Simulation (V = 6, 12, 24, Wartezeit und Durchsatz innerhalb 3 Standardfehlern), Mean Value Analysis und exakte Brüche als zweite Rechenwege, Erlang C für das offene Modell, **Zweitsimulation bitgleich** auf 40 Zufallsinstanzen, je ohne und mit Abfahrtsfenster, der Rechtszensierungs-Fehler als Test.
 * **Eigenschaften** (`tests/test_eigenschaften_flotte.py`): Durchsatz unter nominal und steigend in V, Verhältnis offen / Flotte über 1 und fallend, gleicher Seed gleiches Ergebnis, V ≤ c wartet nie, Skalierung der Zeiten, Umnummerieren der Fahrzeuge, Abfahrt nie vor der Rückkehr und ein Vielfaches von W, Zweig-Tests.
 * **Zufallsquelle:** Prüfsumme der Kopie, bekannter Vektor von SplitMix64 (`tests/test_zufall_kopie.py`).
 * **Zahlen dieser README:** `tests/test_claims.py` (Neuberechnung, Zeilenvergleich, Urteile).
@@ -188,7 +194,7 @@ in der Planung, unter anderem den Synchronstart (Zyklus 2 / Dauerwert bei Erlang
 | `.gitignore` | venv, Caches, Streamlit-Secrets |
 | `.streamlit/config.toml` | Streamlit-Einstellungen (keine Nutzungsstatistik) |
 | `app.py` | Streamlit-App |
-| `fss_algorithm.py` | Kern: Zufallsströme, Ereignissimulation der Flotte, Zeitfenster-Auswertung, offenes Modell, Engset |
+| `fss_algorithm.py` | Kern: Zufallsströme, Ereignissimulation der Flotte, Zeitfenster-Auswertung, offenes Modell, exakte Lösung (M/M/c//V) |
 | `fss_messung.py` | Messreihen (Mittel ± Standardfehler), Abstimmung des Sofortstarts, Urteile gegen die Hypothesen |
 | `fss_zufall.py` | SplitMix64 mit Logarithmus aus Grundrechenarten (Kopie, Prüfsumme) |
 | `fss_constants.py` | Regler-Grenzen, feste Annahmen, Farben, Presets |
